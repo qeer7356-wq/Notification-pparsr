@@ -27,22 +27,30 @@ jobs:
       - name: Extract project
         run: |
           ZIP=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
-          test -n "$ZIP"
+          if [ -z "$ZIP" ]; then
+            echo "ZIP not found"
+            exit 1
+          fi
           mkdir app_src
           unzip -o "$ZIP" -d app_src
 
-      - name: Force JVM 17
+      - name: Create JVM fix
         run: |
           cat > jvm-fix.gradle <<'EOF'
-          allprojects {
-              tasks.withType(JavaCompile).configureEach {
-                  sourceCompatibility = '17'
-                  targetCompatibility = '17'
-              }
-              afterEvaluate {
-                  tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
-                      kotlinOptions {
-                          jvmTarget = '17'
+          gradle.projectsEvaluated {
+              allprojects {
+                  tasks.withType(JavaCompile).configureEach {
+                      sourceCompatibility = '17'
+                      targetCompatibility = '17'
+                  }
+
+                  tasks.configureEach {
+                      if (name.toLowerCase().contains('kotlin') &&
+                          name.toLowerCase().contains('compile')) {
+                          try {
+                              getProperty('kotlinOptions').jvmTarget = '17'
+                          } catch (Exception ignored) {
+                          }
                       }
                   }
               }
