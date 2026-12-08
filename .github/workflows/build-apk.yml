@@ -24,15 +24,22 @@ jobs:
         with:
           gradle-version: 8.9
 
-      - name: Find and extract project ZIP
+      - name: Extract project
         run: |
           ZIP=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
           if [ -z "$ZIP" ]; then
-            echo "Project ZIP not found!"
+            echo "ZIP not found"
             exit 1
           fi
           mkdir app_src
           unzip -o "$ZIP" -d app_src
+
+      - name: Fix Java compatibility
+        run: |
+          find app_src -name '*.gradle' -type f -exec sed -i 's/VERSION_1_8/VERSION_17/g' {} +
+          find app_src -name '*.gradle' -type f -exec sed -i 's/"1.8"/"17"/g' {} +
+          find app_src -name '*.gradle' -type f -exec sed -i "s/'1.8'/'17'/g" {} +
+          find app_src -name '*.gradle.kts' -type f -exec sed -i 's/"1.8"/"17"/g' {} +
 
       - name: Build APK
         run: |
@@ -43,5 +50,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: NotifyForwarder-APK
-          path: app_src/app/build/outputs/apk/debug/app-debug.apk
-          
+          path: app_src/**/build/outputs/apk/debug/*.apk
